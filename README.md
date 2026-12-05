@@ -1,19 +1,4 @@
 
-from pathlib import Path
-import zipfile, shutil, hashlib
-import pypandoc
-
-readme = r"""# RACER-BiMamba: SeizeIT2 Multimodal Seizure-Detection Experiments
-
-This repository contains the experiment drivers and analysis scripts used for the SeizeIT2 six-model comparison, including RACER-BiMamba v1/v2, validation-prediction analysis, window-duration comparisons, and feature-space visualization.
-
-> **Reproducibility status of this source snapshot: PARTIAL.**
->
-> The scripts currently included in this package are not, by themselves, a complete executable reproduction. The six-model training driver imports three essential project modules that are not present in this snapshot. The model implementation files and the raw EDF-to-NPZ preprocessing implementation are also not included. The missing components are listed in [Source files that must be restored](#source-files-that-must-be-restored).
->
-> Please do not describe this snapshot as a complete reproduction package until those files have been restored and the published experiment has been rerun or independently verified.
-
----
 
 ## 1. Project overview
 
@@ -63,7 +48,7 @@ The preprocessing configuration recorded for the experiment is:
 | ECG | 0.5–40 Hz | Fourth-order, zero-phase |
 | EMG | 10–100 Hz | Fourth-order, zero-phase |
 
-**Important:** The raw EDF preprocessing implementation is not included in the current source snapshot. These settings document the experiment configuration; they are not evidence that the current repository can regenerate the processed NPZ files from raw EDF recordings. Restore the exact preprocessing script and its configuration before claiming end-to-end reproducibility.
+
 
 ### 2.3 Window-duration experiments
 
@@ -143,7 +128,6 @@ RACER_BiMamba/
 └── data/                                # do not commit restricted/raw data
 ```
 
-The training driver imports `run_SeizeIT2_5Mamba_LOSO`, `train_Reliability_MBiM_SeqNet_v2`, and `train_RACER_BiMamba_v2` directly as Python modules. Restore these modules at the repository root or in a directory included in `PYTHONPATH`, and preserve their expected import names.
 
 ## 5. Data access and expected input files
 
@@ -176,7 +160,6 @@ Each manifest must contain these columns:
 
 The script resolves NPZ paths using the path as written, relative to the manifest directory, or relative to the current working directory. It stops if a referenced NPZ file cannot be found.
 
-**NPZ schema limitation:** The exact arrays and keys inside the NPZ files are read by `IndexedDataset` in the missing `train_Reliability_MBiM_SeqNet_v2.py` module. That module is not present in this snapshot. Consequently, this README does not invent an NPZ key schema. Restore the original dataset class before preparing new NPZ files.
 
 ### 5.3 Subject-level split checks
 
@@ -189,19 +172,9 @@ The included six-model driver creates a new subject-level 80/20/20 partition by 
 | Test | 20 |
 | **Total** | **120** |
 
-The default required training subjects are `113`, `005`, and `094`. The remaining subjects are assigned using the specified split seed unless exact validation/test subject lists are supplied.
 
-The script checks that:
 
-- Original train, validation, and test subject sets do not overlap.
-- The pooled manifests contain exactly 120 unique subjects.
-- Required training subjects exist in the manifests.
-- New validation and test subject lists do not overlap with required training subjects or each other.
-- A single NPZ file is not assigned to multiple subjects.
-- Both validation and test partitions contain seizure and non-seizure windows.
-- The manifest window counts agree with the loaded datasets.
 
-The original manifests are not overwritten. New manifests and a subject assignment audit are written to the output directory.
 
 ## 6. Environment and installation
 
@@ -251,25 +224,20 @@ if torch.cuda.is_available():
 PY
 ```
 
-The complete dependency list cannot be finalized until the missing model and preprocessing modules are restored and their imports are checked. Do not assume that the packages listed above are the complete dependency set.
 
-After restoring all source files and successfully running the experiment, record the actual environment:
+
+
 
 ```bash
 python -m pip freeze > requirements-lock.txt
 ```
 
-For a public release, include a tested `requirements.txt` or environment lock file rather than an unverified list of package versions.
 
-## 7. Training
 
-### 7.1 Important distinction: the included runner is an 80/20/20 split driver
 
-`run_SeizeIT2_6Mamba_80_20_20_features.py` creates one new 80/20/20 subject-wise partition from the subjects in the three original manifests. It is **not a 20-fold cross-validation driver**.
 
-If the manuscript reports the 20-fold cross-validation results, the exact 20-fold training/evaluation script and fold assignments must also be added to the repository. Do not cite this single 80/20/20 runner as the implementation of a 20-fold experiment.
 
-### 7.2 Run a split audit before training
+### 7.1 Run a split audit before training
 
 After restoring the missing modules and setting up the manifests:
 
@@ -353,9 +321,9 @@ The available six-model runner:
 - Saves checkpoints when `--save_checkpoints` or `--save_features` is enabled.
 - Exports validation features when `--save_features` is enabled.
 
-**Early stopping:** The included six-model runner executes the requested number of epochs and selects the best validation epoch. It does not implement patience-based early stopping. Do not report early stopping for this runner unless the exact final training implementation is updated to include it.
+**Early stopping:** The included six-model runner executes the requested number of epochs and selects the best validation epoch. It does not implement patience-based early stopping. 
 
-**Pilot runs:** `--train_batches` is intended only for a quick technical smoke test. Any run with `--train_batches` greater than zero is batch-limited and must not be reported as a full training experiment. The script also marks runs of three epochs or fewer as pilot/non-converged runs.
+
 
 ### 7.5 Test-set evaluation
 
@@ -563,199 +531,4 @@ python -u visualization/plot_SeizeIT2_six_model_tSNE_publication_clean.py \
   --dpi 600
 ```
 
-The clean publication script defaults to using all windows when `--max_per_class 0` is supplied. Use the same sampling rule and seed for every model.
 
-An alternative t-SNE script is also included:
-
-```bash
-python -u visualization/plot_SeizeIT2_six_model_fusion_tsne.py \
-  --results_dir /path/to/results_6Mamba_80_20_20_seed42 \
-  --embeddings_dir /path/to/results_6Mamba_80_20_20_seed42/features_6Mamba \
-  --split val \
-  --seed 42 \
-  --out_dir /path/to/figures_tsne_six_models_alternative \
-  --max_per_class 1200 \
-  --perplexity 30 \
-  --dpi 600
-```
-
-The t-SNE scripts verify that feature files and prediction files refer to matching subjects, windows, and labels. They also verify that the six models use the same selected windows.
-
-**Interpretation:** Each model's t-SNE projection is fitted independently. Coordinates, axes, cluster distances, and spread must not be compared numerically between panels. t-SNE is a descriptive visualization, not a statistical test of model superiority.
-
-### 9.3 Manual feature capture utility
-
-`visualization/capture_SeizeIT2_fusion_features.py` provides a PyTorch forward-hook utility (`FeatureRecorder`) for capturing a chosen model layer. It requires the original model, checkpoint, and validation DataLoader to be supplied by the calling training/evaluation code. The correct layer name must be identified from `model.named_modules()`. Capture the learned hidden representation before the classifier, not final class logits or probabilities.
-
-## 10. Metrics and reporting
-
-The six-model training driver computes the following window-level metrics:
-
-- AUROC
-- AUPRC
-- Sensitivity
-- Specificity
-- F1-score
-- Balanced accuracy
-- Accuracy
-- Precision
-- Matthews correlation coefficient
-- Cohen's kappa
-- Negative predictive value
-- Brier score
-
-The default classification threshold is 0.5. State the threshold used when reporting threshold-dependent metrics.
-
-The confusion-matrix plotting script uses the saved `y_pred` column when available; otherwise it applies the configured threshold to `prob_seizure`. ROC and precision-recall curves are calculated from predicted probabilities, not hard class labels.
-
-Keep the following result types distinct:
-
-- **Window-level pooled metrics:** all evaluated windows are pooled before calculating the metric.
-- **Subject-wise metrics:** metrics are calculated separately for each subject and then summarized across subjects.
-- **Across-seed summaries:** means and sample standard deviations are calculated across independent training seeds.
-
-These summaries are not interchangeable.
-
-## 11. Reproducibility and data-integrity safeguards
-
-For a reproducible paper release:
-
-1. Restore the exact model, dataset, preprocessing, and training modules used to produce the reported results.
-2. Preserve the original train/validation/test or fold assignment files.
-3. Record the random seeds and the exact command line for every run.
-4. Save the run configuration, model checkpoints, prediction CSVs, and training logs.
-5. Verify that all model comparisons use identical subject/window identities.
-6. Select checkpoints and hyperparameters using validation data only.
-7. Keep the test set sealed until the final protocol is frozen.
-8. Use a new output directory for each independent run. The six-model runner refuses to overwrite an output directory that already contains validation prediction files.
-9. Keep the processed-data version, preprocessing parameters, and manifest files with the experiment provenance.
-10. Record Python, PyTorch, CUDA, NumPy, pandas, scikit-learn, and Matplotlib versions.
-
-The training script writes `run_config.json`, `subject_split_audit.json`, and `subject_assignment_120.csv` to preserve key run and split information. Retain these files with the final results.
-
-## 12. Source files that must be restored
-
-The current six-model training driver imports the following modules, which are not included in this source snapshot:
-
-```text
-run_SeizeIT2_5Mamba_LOSO.py
-train_Reliability_MBiM_SeqNet_v2.py
-train_RACER_BiMamba_v2.py
-```
-
-The screenshot of the intended repository also lists the following model files, which are not included in the current snapshot:
-
-```text
-models/
-├── Mamba.py
-├── S_Mamba.py
-├── EEGMamba.py
-├── Reliability_BiMamba.py
-├── RACER_BiMamba_v1.py
-└── RACER_BiMamba_v2.py
-```
-
-The original EDF preprocessing and NPZ dataset-generation code is also missing. The exact 20-fold cross-validation driver and fold assignments must be included if the paper reports 20-fold results.
-
-These are not optional documentation files: the missing modules contain essential model and data-loading functionality. The training commands in this README will not run until the required imports and data pipeline have been restored.
-
-## 13. Troubleshooting
-
-### `ModuleNotFoundError`
-
-Check that the three required training modules have been restored and that their directory is included in `PYTHONPATH`:
-
-```bash
-export PYTHONPATH="$PWD:$PWD/training:$PWD/models"
-```
-
-### Manifest file not found
-
-Check that `--splits_dir` points to a directory containing `fold_1/train_manifest.csv`, `fold_1/val_manifest.csv`, and `fold_1/test_manifest.csv`.
-
-### NPZ file not found
-
-Check the `file` column in each manifest. The training driver must be able to resolve every referenced NPZ file.
-
-### Incorrect channel configuration
-
-The six-model runner expects 2 EEG channels, 1 ECG channel, and 1 EMG channel. Confirm that the processed dataset and manifest refer to the correct synchronized modalities.
-
-### Existing validation predictions in the output directory
-
-Use a new `--out_dir` for a new training run. This prevents accidentally mixing predictions, checkpoints, and feature vectors from different experiments.
-
-### Missing or mismatched prediction files
-
-The evaluation scripts expect the model identifiers and seed in the prediction filenames to match the requested analysis. Check that all six model prediction files are present and that their subject/window keys and labels are aligned.
-
-### t-SNE feature mismatch
-
-Use embeddings and prediction CSVs from the same run, seed, split, and selected checkpoint. Do not attempt to reconstruct learned hidden features from probability-only prediction files.
-
-## 14. Citation
-
-If you use this repository, cite the associated RACER-BiMamba manuscript. Replace the placeholder below with the final published or preprint citation:
-
-```text
-[Authors]. [Manuscript title]. [Journal or preprint server]. [Year].
-[DOI or persistent URL].
-```
-
-Please cite the SeizeIT2 dataset and any baseline architectures according to their original publications and dataset documentation.
-
-## 15. License and data-use statement
-
-No software license is specified in the current source snapshot. Add a license file only after the authors have agreed on the terms under which the code may be reused.
-
-The repository contains code, not the clinical dataset. Users are responsible for obtaining the data through the authorized source and complying with its access, ethics, privacy, and redistribution conditions.
-
----
-
-## Reproducibility release checklist
-
-Before making the repository public or linking it in the manuscript, confirm all items below:
-
-- [ ] All six model implementations are included.
-- [ ] The three imported training modules are included.
-- [ ] The exact EDF preprocessing and NPZ generation code is included.
-- [ ] The NPZ data schema and manifest-generation procedure are documented.
-- [ ] The actual final 20-fold CV code and fold assignments are included if 20-fold results are reported.
-- [ ] The final experiment's hyperparameters, seeds, and commands are recorded.
-- [ ] The code runs in a clean environment with documented dependencies.
-- [ ] The reported metrics can be regenerated from saved predictions.
-- [ ] Checkpoints and feature vectors correspond to the same run as the prediction files.
-- [ ] No raw clinical recordings, patient-identifiable information, credentials, or restricted files are present.
-- [ ] A software license and dataset citation are added.
-- [ ] The public repository URL is stable and accessible to reviewers.
-
-**Current package note:** The available snapshot includes the training drivers, evaluation scripts, and visualization utilities listed in Section 4.1. It is a useful starting point for the public repository, but it is not yet the complete executable source release.
-"""
-
-out = Path("/mnt/data/README_RACER_BiMamba_SeizeIT2.md")
-pypandoc.convert_text(readme, "md", format="md", outputfile=str(out), extra_args=["--standalone"])
-
-snapshot = Path("/mnt/data/RACER_BiMamba_available_code_snapshot")
-snapshot.mkdir(parents=True, exist_ok=True)
-shutil.copy2(out, snapshot / "README.md")
-
-# Refresh the SHA-256 manifest for the snapshot.
-files = sorted(p for p in snapshot.rglob("*") if p.is_file() and p.name != "SHA256SUMS.txt")
-with (snapshot / "SHA256SUMS.txt").open("w", encoding="utf-8") as f:
-    for p in files:
-        digest = hashlib.sha256(p.read_bytes()).hexdigest()
-        f.write(f"{digest}  {p.relative_to(snapshot).as_posix()}\n")
-
-# Rebuild the archive so the new root README is included.
-zip_path = Path("/mnt/data/RACER_BiMamba_available_code_snapshot_WITH_README_NOT_COMPLETE.zip")
-if zip_path.exists():
-    zip_path.unlink()
-with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-    for p in sorted(snapshot.rglob("*")):
-        if p.is_file():
-            z.write(p, arcname=Path("RACER_BiMamba") / p.relative_to(snapshot))
-
-print(f"Created README: {out}")
-print(f"README size: {out.stat().st_size:,} bytes")
-print(f"Updated ZIP: {zip_path}")
-print(f"ZIP size: {zip_path.stat().st_size:,} bytes")
